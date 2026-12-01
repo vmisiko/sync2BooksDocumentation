@@ -68,8 +68,8 @@ curl -X POST "https://api.sync2books.com/embed/sessions" \
 {
   "sessionId": "ses_example_1",
   "sessionToken": "es_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "expiresAt": "2027-01-01T10:15:00.000Z",
-  "maxExpiresAt": "2027-01-01T11:00:00.000Z"
+  "expiresAt": "2027-01-02T10:00:00.000Z",
+  "maxExpiresAt": "2027-01-02T10:00:00.000Z"
 }
 ```
 
@@ -77,8 +77,9 @@ A session:
 
 - acts for **one company** — Link can only connect, or disconnect, that company's accounting systems;
 - works only from the **origin** you named, which must be one of your application's allowed origins;
-- expires **15 minutes** after its last use, and **one hour** after creation at most;
-- ends as soon as the user closes Link. Create a new one each time Link opens.
+- lasts **24 hours** from creation, used or not;
+- can be **reused** until then: closing Link doesn't end it, so your server can cache the token and hand the same
+  one out until shortly before `expiresAt`.
 
 To end a session early (for example, when your user signs out), call `DELETE /embed/sessions/{sessionId}`.
 
@@ -164,7 +165,7 @@ const { openLink, isReady } = useSync2Books({
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
-| `getSessionToken` | `() => Promise<string>` | ✅ | Returns a new session token from your server. Called each time Link opens |
+| `getSessionToken` | `() => Promise<string>` | ✅ | Returns a session token from your server (a cached one is fine until it expires). Called each time Link opens |
 | `integrationKey` | `'quickbooks' \| 'xero' \| 'microsoft-dynamics-365-business-central' \| 'odoo'` | ✅ | System to open on |
 | `embedBaseUrl` | string | ✅ | Where Link is hosted: `https://app.sync2books.com` |
 | `integrations` | array | ❌ | Systems to list, with enabled flags |
@@ -236,7 +237,7 @@ onLinkError: ({ message, userRecoverable }) => {
 | `origin_not_allowed` (403, creating a session) | The `origin` isn't in your allowed origins | Add it in your application settings |
 | `invalid_origin` (400, creating a session) | Not an https origin (or http on localhost), or it has a path | Send just the scheme, host and port |
 | `This Link session was not created for this page's origin` | The page that opened Link isn't the `origin` the session was created for | Create the session with this page's origin |
-| `This session has expired` | The session timed out or was already used and closed | Open Link again; `getSessionToken` creates a new one |
+| `This session has expired` | The session is more than 24 hours old, or you revoked it | Create a new session; return it from `getSessionToken` |
 | `Connection failed` | OAuth authorization failed | User needs to retry |
 | `Connection expired` | OAuth token expired | Reconnect the integration |
 

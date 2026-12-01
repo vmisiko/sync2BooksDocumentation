@@ -48,8 +48,8 @@
         "properties": {
           "sessionId": { "type": "string" },
           "sessionToken": { "type": "string", "example": "es_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "description": "Give this to the browser (`getSessionToken`). Don't store or log it." },
-          "expiresAt": { "type": "string", "format": "date-time", "description": "Expiry if unused. Each use extends it by 15 minutes, up to `maxExpiresAt`." },
-          "maxExpiresAt": { "type": "string", "format": "date-time", "description": "Hard limit: one hour after creation." }
+          "expiresAt": { "type": "string", "format": "date-time", "description": "When the token stops working: 24 hours after creation. Use doesn't extend it." },
+          "maxExpiresAt": { "type": "string", "format": "date-time", "description": "Same as `expiresAt`. Kept for compatibility." }
         }
       },
       "ErrorResponse": {
@@ -817,7 +817,7 @@
       "post": {
         "tags": ["Link sessions"],
         "summary": "Create a Link session",
-        "description": "Call from your server with your API key, never from a browser. Return only `sessionToken` to the page that opens Link. The session works for one company, from one origin, for 15 minutes after its last use (one hour at most), and ends when the user closes Link. See [Link Integration](/link-integration).",
+        "description": "Call from your server with your API key, never from a browser. Return only `sessionToken` to the page that opens Link. The session works for one company, from one origin, for 24 hours. Closing Link doesn't end it, so you can cache the token and reuse it until it expires. See [Link Integration](/link-integration).",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateEmbedSessionRequest" } } } },
         "responses": {
           "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmbedSession" } } } },
