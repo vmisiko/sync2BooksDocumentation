@@ -17,7 +17,8 @@
     { "name": "Invoices", "description": "Accounts-receivable documents (money customers owe you)." },
     { "name": "Bill Payments", "description": "Payments applied against one or more bills." },
     { "name": "Attachments", "description": "Receipts and supporting documents on a synced transaction." },
-    { "name": "Sync", "description": "Track and retry the asynchronous batches every write creates." }
+    { "name": "Sync", "description": "Track and retry the asynchronous batches every write creates." },
+    { "name": "Link sessions", "description": "Short-lived sessions for the Link widget. Create them from your server; give only the token to the browser." }
   ],
   "components": {
     "securitySchemes": {
@@ -32,6 +33,25 @@
       "ConnectionId": { "name": "connectionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "The connection to the accounting system to write through." }
     },
     "schemas": {
+      "CreateEmbedSessionRequest": {
+        "type": "object",
+        "required": ["widget", "companyId", "origin"],
+        "additionalProperties": false,
+        "properties": {
+          "widget": { "type": "string", "enum": ["link"], "description": "Which widget the session opens." },
+          "companyId": { "type": "string", "description": "The company Link connects. Must belong to your application." },
+          "origin": { "type": "string", "example": "https://app.example.com", "description": "Origin of the page that opens Link: https (or http on localhost), no path. Must be one of your application's allowed origins." }
+        }
+      },
+      "EmbedSession": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string" },
+          "sessionToken": { "type": "string", "example": "es_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "description": "Give this to the browser (`getSessionToken`). Don't store or log it." },
+          "expiresAt": { "type": "string", "format": "date-time", "description": "Expiry if unused. Each use extends it by 15 minutes, up to `maxExpiresAt`." },
+          "maxExpiresAt": { "type": "string", "format": "date-time", "description": "Hard limit: one hour after creation." }
+        }
+      },
       "ErrorResponse": {
         "type": "object",
         "properties": {
@@ -791,6 +811,34 @@
         "summary": "Retry specific sync items",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RetrySyncItemsRequest" } } } },
         "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RetryResult" } } } } }
+      }
+    },
+    "/embed/sessions": {
+      "post": {
+        "tags": ["Link sessions"],
+        "summary": "Create a Link session",
+        "description": "Call from your server with your API key, never from a browser. Return only `sessionToken` to the page that opens Link. The session works for one company, from one origin, for 15 minutes after its last use (one hour at most), and ends when the user closes Link. See [Link Integration](/link-integration).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateEmbedSessionRequest" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmbedSession" } } } },
+          "400": { "description": "`invalid_origin`: not an https origin (or http on localhost), or it has a path or wildcard; or an invalid body", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "401": { "description": "Missing or invalid API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "`origin_not_allowed`: the origin is not one of your application's allowed origins", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "404": { "description": "Company not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/embed/sessions/{sessionId}": {
+      "delete": {
+        "tags": ["Link sessions"],
+        "summary": "Revoke a Link session",
+        "description": "Ends a session before it expires, for example when your user signs out.",
+        "parameters": [{ "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "204": { "description": "Revoked" },
+          "401": { "description": "Missing or invalid API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "404": { "description": "Session not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
       }
     }
   }
